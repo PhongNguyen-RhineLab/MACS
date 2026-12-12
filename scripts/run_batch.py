@@ -70,6 +70,12 @@ BATCHES = {
     "h4_decoy_7_12": ("decoy", [6], SEEDS_7_12,
                       {m: CREDIT_LR for m in ("FIX", "MC1", "EQ")},
                       "final_decoy", 8000),
+    # Discounted-return check (patch 0004): fresh crowded k = 8 runs of the
+    # three efficient-or-DR arms, logging eval_jdisc. Run with
+    # MACS_SAVE_WEIGHTS=1 and a NEW --log-root so no old log is skipped.
+    "jdisc_k8": ("crowded", [8], SEEDS_1_6,
+                 {"MACS": CREDIT_LR, "INT": CREDIT_LR, "DR": CREDIT_LR},
+                 "final_crowded", 8000),
     # Optional: does this trainer reproduce the final runs? Compare with
     # Table 2 (MACS, islands k = 4: 83.0 +- 0.8 over seeds 1-6).
     "pipeline_check": ("islands", [4], [1, 2, 3], {"MACS": CREDIT_LR},

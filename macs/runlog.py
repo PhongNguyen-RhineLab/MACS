@@ -33,7 +33,7 @@ import numpy as np
 
 BLOCK_KEYS = ("episode", "coverage_mean", "eval_coverage", "loss",
               "epsilon", "credit_sum_err", "clip_frac",
-              "floor_frac", "reach_ratio", "eval_kappa", "eval_drdef")
+              "floor_frac", "reach_ratio", "eval_kappa", "eval_drdef", "eval_jdisc")
 
 
 class RunLog:
@@ -84,6 +84,11 @@ class RunLog:
         pb.setdefault("eval_drdef", [None] * (len(pb["episode"]) - 1))
         pb["eval_drdef"].append(round(float(block["eval_drdef"][-1]), 5)
                                 if block.get("eval_drdef") else None)
+        # discounted team return of the greedy policy (gamma of the run),
+        # mean over the evaluation episodes of the last evaluation
+        pb.setdefault("eval_jdisc", [None] * (len(pb["episode"]) - 1))
+        pb["eval_jdisc"].append(round(float(block["eval_jdisc"][-1]), 4)
+                                if block.get("eval_jdisc") else None)
         pb["reach_ratio"].append(round(float(np.mean(block["reach_ratio"])),
                                        5) if block["reach_ratio"] else None)
 

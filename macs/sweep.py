@@ -19,6 +19,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from macs import credits as C
 from macs import runlog
 from macs.stats import exact_perm_test, f1, min_attainable_p, \
     paired_sign_flip_test
@@ -106,8 +107,10 @@ def inspect(log_dir):
     sweep:
 
       credit_err  max |sum_i phi_i - r_t|. Zero to machine precision for the
-                  permutation, subset and facility backends alike. A nonzero
-                  value on a MACS arm means the exact backend is NOT in use.
+                  permutation, subset and facility backends alike, and for
+                  every rule in credits.EFFICIENT_MODES (INT, FIX, MC1, EQ).
+                  A nonzero value on a MACS arm means the exact backend is
+                  NOT in use.
                   Expected to be nonzero for SHARED, LOCAL and DR, and n/a
                   for VDN and QMIX, which have no credit rule.
       rising      whether the last evaluation block is still above the one
@@ -139,7 +142,7 @@ def inspect(log_dir):
         rising = (len(ev) >= 4 and
                   np.mean(ev[-2:]) > np.mean(ev[-4:-2]) + 1e-9)
         flag = ("  <-- credit error nonzero"
-                if d["config"].get("method") in ("MACS", "MACS-CLIP", "MACS-MC")
+                if d["config"].get("method") in C.EFFICIENT_MODES
                 and err > 1e-6 else "")
         ls = [x for x in (pb.get("loss") or []) if x is not None]
         mid = len(ls) // 2

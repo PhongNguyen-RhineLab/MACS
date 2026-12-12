@@ -51,13 +51,34 @@ BATCHES = {
                    "final_baselinelr", 8000),
     "vdn16k": ("islands", [6], SEEDS_1_6, {"VDN": 1e-5}, "final_vdn16k",
                16000),
+    # Family H4, order averaging: FIX, MC1 and EQ against the MACS runs
+    # already in the same log folders (paired by seed). Seeds 1-6 first; the
+    # 7-12 batches bring islands k = 6 and the decoy to the twelve seeds of
+    # H1 and H2 (MACS has 7-12 there from h1_seeds / the final decoy runs).
+    "h4_crowded": ("crowded", [16], SEEDS_1_6,
+                   {m: CREDIT_LR for m in ("FIX", "MC1", "EQ")},
+                   "final_crowded", 8000),
+    "h4_islands": ("islands", [6], SEEDS_1_6,
+                   {m: CREDIT_LR for m in ("FIX", "MC1", "EQ")},
+                   "final_islands", 8000),
+    "h4_decoy": ("decoy", [6], SEEDS_1_6,
+                 {m: CREDIT_LR for m in ("FIX", "MC1", "EQ")},
+                 "final_decoy", 8000),
+    "h4_islands_7_12": ("islands", [6], SEEDS_7_12,
+                        {m: CREDIT_LR for m in ("FIX", "MC1", "EQ")},
+                        "final_islands", 8000),
+    "h4_decoy_7_12": ("decoy", [6], SEEDS_7_12,
+                      {m: CREDIT_LR for m in ("FIX", "MC1", "EQ")},
+                      "final_decoy", 8000),
     # Optional: does this trainer reproduce the final runs? Compare with
     # Table 2 (MACS, islands k = 4: 83.0 +- 0.8 over seeds 1-6).
     "pipeline_check": ("islands", [4], [1, 2, 3], {"MACS": CREDIT_LR},
                        "check_pipeline", 8000),
 }
 PRIORITY = ["crowded_core", "int_islands", "int_decoy", "h1_seeds",
-            "crowded_base", "baselinelr", "vdn16k"]
+            "crowded_base", "baselinelr", "vdn16k",
+            "h4_crowded", "h4_islands", "h4_decoy",
+            "h4_islands_7_12", "h4_decoy_7_12"]
 
 
 def _gpu_worker(job):

@@ -104,6 +104,7 @@ def train(
     label=None, log_dir="logs/macs", log_every=100, seed=0,
     grad_clip=5.0, diag=False, diag_episodes=32, credit_fn=None,
     time_obs=False, reach_discounted=True, fused=False,
+    save_weights=None,
 ):
     """Train one arm and write its log. Returns the log dict.
 
@@ -158,6 +159,12 @@ def train(
                  f"_{obs_mode}_clip-{clip}" + ("_tau" if time_obs else ""))
     rng = np.random.default_rng(seed)
     torch.manual_seed(seed)
+    # MC1 draws one arrival order per step. A private stream keeps those
+    # draws out of the exploration / replay-sampling stream, so MC1's
+    # epsilon draws and minibatches follow the same generator recipe as
+    # every other arm's (as for kappa_rng below).
+    credit_rng = (np.random.default_rng([seed, 0x4D4331])
+                  if mode == "MC1" else rng)
 
     F_total = env.F_total()                      # F(V), fixed per environment
     resolved_backend = (shapley.resolve(env.F, k, backend)
@@ -261,7 +268,7 @@ def train(
     kappa_rng = np.random.default_rng(0x6B617070)
 
     def run_eval():
-        covs = []
+        covs, jdisc = [], []
         over = under = team = 0.0
         for j in range(n_eval):
             e = _make_env(env_factory, eval_seeds[j])
@@ -269,9 +276,14 @@ def train(
             tr = ObsTracker(e, obs_mode)
             zs, frs = tr.channels(z)
             done = False
+            disc, t_e = 0.0, 0
             while not done:
                 a = greedy_actions(pn, zs, frs, 0.0, tau_of(e))
                 (pn, z), r_e, done, info_e = e.step(a)
+                # discounted team return of the greedy policy, the quantity
+                # Prop. inefficiency bounds; logging only, touches no RNG
+                disc += (gamma ** t_e) * float(r_e)
+                t_e += 1
                 if r_e > 0:
                     # LOCAL over-pays by kappa, DR under-pays by the DR
                     # deficit; both are zero exactly when no footprint
@@ -287,6 +299,8 @@ def train(
                 tr.update()
                 zs, frs = tr.channels(z)
             covs.append(e.total_coverage)
+            jdisc.append(disc)
+        block["eval_jdisc"].append(float(np.mean(jdisc)))
         block["eval_kappa"].append(over / team if team > 0 else 0.0)
         block["eval_drdef"].append(under / team if team > 0 else 0.0)
         return float(np.mean(covs))
@@ -474,7 +488,7 @@ def train(
             zs2, frs2 = tracker.channels(z2)
 
             phi = credit_fn(mode, r_team, info, env.F, k,
-                            backend=backend, mc_m=mc_m, rng=rng)
+                            backend=backend, mc_m=mc_m, rng=credit_rng)
             if mode in C.CREDIT_MODES:
                 # Measured for EVERY credit rule, not just Shapley: zero for
                 # Shapley by construction, (k-1)*r_t for SHARED, and
@@ -537,6 +551,19 @@ def train(
     run.finish()
     if ens is not None:
         ens.write_back(nets)             # per-agent modules hold the result
+    if save_weights is None:
+        # env switch, so every driver (run_batch, facility, notebooks)
+        # can turn it on without new CLI flags
+        import os
+        save_weights = os.environ.get("MACS_SAVE_WEIGHTS", "0") == "1"
+    if save_weights:
+        # final greedy networks, so return-based checks can be rerun on CPU
+        # without retraining
+        torch.save({"nets": [q.state_dict() for q in nets],
+                    "mixer": (mixer.state_dict() if mixer is not None
+                              else None),
+                    "config": run.config},
+                   run.log_dir / f"{run.label}.pt")
     if diag:
         run.log["diag"] = _run_diagnostic(env_factory, nets, size, obs_mode,
                                           k, H, diag_episodes, seed, label)

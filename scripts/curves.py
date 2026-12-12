@@ -12,8 +12,11 @@ reports, per (suite, k) and arm pair, paired over seeds:
   t90       first episode at which the curve reaches 90% of that run's own
             final score (smaller = faster)
 
-each with the exact paired sign-flip p and a percentile bootstrap 95% CI of
-the mean paired difference. Nothing is retrained.
+each with the exact paired sign-flip p, a percentile bootstrap 95% CI of
+the mean paired difference (descriptive: at n = 6 it can exclude 0 when the
+exact p is above 0.05), and `wins`, the seeds on which A is better (higher
+final / auc / auc_half, lower t90). Logs of runs that have not reached their
+n_episodes are skipped unless --include-partial. Nothing is retrained.
 
 Usage:
   python -m scripts.curves --log-dir logs/final_islands \\
@@ -37,8 +40,13 @@ from macs import runlog
 from macs.stats import paired_sign_flip_test
 
 
-def load_curves(log_dir):
-    """{(env_name, k): {mode: {seed: (episodes, eval % of F(V))}}}"""
+def load_curves(log_dir, complete_only=True):
+    """{(env_name, k): {mode: {seed: (episodes, eval % of F(V))}}}
+
+    Logs are saved every block while a run trains, so a folder that a sweep
+    is still writing holds partial curves; with complete_only (default) a
+    log whose last block is short of its n_episodes is left out.
+    """
     out = {}
     for p in sorted(Path(log_dir).glob("*seed*.json")):
         try:
@@ -46,6 +54,9 @@ def load_curves(log_dir):
         except (json.JSONDecodeError, OSError):
             continue
         c, pb = d["config"], d["per_block"]
+        if complete_only and (not pb.get("episode") or
+                              pb["episode"][-1] < int(c.get("n_episodes", 0))):
+            continue        # still training or interrupted: the curve is cut
         F_V = float(c.get("F_total") or c.get("max_cells") or 1.0)
         ep = np.asarray(pb["episode"], dtype=float)
         ev = np.asarray([np.nan if x is None else x
@@ -91,7 +102,10 @@ def compare(curves, a, b):
         y = [m[key] for m in mb]
         diff, p = paired_sign_flip_test(x, y)
         lo, hi = boot_ci(np.asarray(x) - np.asarray(y))
-        wins = int(np.sum(np.asarray(x) > np.asarray(y)))
+        # seeds on which A is better: higher final / auc, LOWER t90
+        better = (np.asarray(x) < np.asarray(y)) if key == "t90" \
+            else (np.asarray(x) > np.asarray(y))
+        wins = int(np.sum(better))
         row[key] = dict(a=float(np.mean(x)), b=float(np.mean(y)), diff=diff,
                         p=p, ci=(lo, hi), wins=wins)
     return row
@@ -137,11 +151,14 @@ def main(argv=None):
     ap.add_argument("--plot", default=None)
     ap.add_argument("--plot-modes", nargs="*", default=None)
     ap.add_argument("--json", default=None)
+    ap.add_argument("--include-partial", action="store_true",
+                    help="also read logs of runs still training")
     args = ap.parse_args(argv)
 
     curves = {}
     for d in args.log_dir:
-        for key, arms in load_curves(d).items():
+        for key, arms in load_curves(
+                d, complete_only=not args.include_partial).items():
             # merge per seed: old seeds 1-6 and new seeds 7-12 of one arm may
             # sit in different directories
             for mode, by_seed in arms.items():

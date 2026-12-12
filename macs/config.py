@@ -104,7 +104,7 @@ LR_GRID = [5e-4, 2e-4, 1e-4, 5e-5]
 ISLANDLR_GRID = [5e-4, 2e-4, 1e-4, 5e-5, 2e-5, 1e-5]
 
 ISLAND_MODES = ("SHARED", "LOCAL", "DR", "INT", "VDN", "QMIX", "MACS",
-                "MACS-CLIP")
+                "MACS-CLIP", "FIX", "MC1", "EQ")
 
 # The k=6 pilot flagged VDN and QMIX as diverging at the published 5e-4. A
 # reviewer will read an untuned baseline as a stacked comparison, so
@@ -113,7 +113,7 @@ ISLANDLR_MODES = ("SHARED", "LOCAL", "DR", "VDN", "QMIX", "MACS")
 
 # The decoy experiment exists to decide MACS vs LOCAL and vs DR; the mixing
 # baselines add cost and answer a different question.
-DECOY_MODES = ("LOCAL", "DR", "INT", "MACS")
+DECOY_MODES = ("LOCAL", "DR", "INT", "MACS", "FIX", "MC1", "EQ")
 
 # Crowded islands: the plain islands layout with more agents than islands
 # (8 islands). Several agents must share an island, footprints overlap, and
@@ -121,7 +121,14 @@ DECOY_MODES = ("LOCAL", "DR", "INT", "MACS")
 # probes.sandwich is what this suite exists to raise. Facility credits are
 # closed form, so Shapley costs O(|D| k log k) even at k = 16.
 CROWDED_KS = (8, 12, 16)
-CROWDED_MODES = ("SHARED", "LOCAL", "DR", "INT", "MACS", "VDN")
+CROWDED_MODES = ("SHARED", "LOCAL", "DR", "INT", "MACS", "VDN",
+                 "FIX", "MC1", "EQ")
+
+# Family H4 (order averaging): MACS against FIX, MC1 and EQ on islands k = 6,
+# the decoy and crowded k = 16. The arms are listed in the three mode tuples
+# above so experiments.facility can plan them; scripts.run_batch has the
+# h4_* batches.
+H4_SUITES = (("islands", 6), ("decoy", 6), ("crowded", 16))
 
 # Baseline learning-rate extension. On the final protocol VDN selected the
 # LOW edge of ISLANDLR_GRID (1e-5) and QMIX the HIGH edge (5e-4); a selected

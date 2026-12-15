@@ -49,6 +49,10 @@ BATCHES = {
     # Priority 2
     "baselinelr": ("baselinelr", [6], [0], {"VDN": None, "QMIX": None},
                    "final_baselinelr", 8000),
+    # The VDN half of baselinelr only (QMIX trails MACS by 24-29 points, so
+    # its grid matters less); 1e-5 is rerun as the same-batch control.
+    "baselinelr_vdn": ("baselinelr", [6], [0], {"VDN": None},
+                       "final_baselinelr", 8000),
     "vdn16k": ("islands", [6], SEEDS_1_6, {"VDN": 1e-5}, "final_vdn16k",
                16000),
     # Family H4, order averaging: FIX, MC1 and EQ against the MACS runs

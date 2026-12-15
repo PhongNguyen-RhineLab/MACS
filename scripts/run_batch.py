@@ -88,6 +88,11 @@ BATCHES = {
     "layouts": ("layouts", [6], [1, 2, 3],
                 {"MACS": CREDIT_LR, "SHARED": CREDIT_LR, "VDN": 1e-5},
                 "final_layouts", 8000),
+    # Shrunk layout check: seeds 1-2 per layout (n = 6 pairs, min p 0.031).
+    # Same log folder, so running `layouts` later adds only seed 3.
+    "layouts_s12": ("layouts", [6], [1, 2],
+                    {"MACS": CREDIT_LR, "SHARED": CREDIT_LR, "VDN": 1e-5},
+                    "final_layouts", 8000),
     "layouts_ext": ("layouts", [6], [1, 2, 3],
                     {"LOCAL": CREDIT_LR, "DR": CREDIT_LR},
                     "final_layouts", 8000),

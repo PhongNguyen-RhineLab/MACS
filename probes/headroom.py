@@ -74,7 +74,7 @@ def _saturating(k):
     return factory(SaturatingCoverageEnv, CFG.saturating_cfg(k))
 
 
-def rows(suite, ks, episodes, seed):
+def rows(suite, ks, episodes, seed, layout_seeds=None):
     """[(row label, env_factory, [(policy name, policy)])]"""
     if suite == "facility":
         return [(f"k={k}", _facility(k), P.LADDER) for k in ks] + \
@@ -82,6 +82,9 @@ def rows(suite, ks, episodes, seed):
                  _facility(k, demand="clusters", n_clusters=8), P.LADDER)
                 for k in ks]
     if suite == "islands":
+        if layout_seeds:
+            return [(f"L{L} k={k}", _islands(k, layout_seed=L),
+                     P.ISLAND_LADDER) for L in layout_seeds for k in ks]
         return [(f"k={k}", _islands(k), P.ISLAND_LADDER) for k in ks]
     if suite == "saturating":
         return [(f"k={k}", _saturating(k), P.LADDER)
@@ -109,9 +112,13 @@ def main(argv=None):
     ap.add_argument("--episodes", type=int, default=8)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--json", default=None, help="also write results here")
+    ap.add_argument("--layout-seeds", type=int, nargs="+", default=None,
+                    help="islands only: other fixed layouts (default: the "
+                         "published layout 0)")
     args = ap.parse_args(argv)
 
-    table = rows(args.suite, args.ks, args.episodes, args.seed)
+    table = rows(args.suite, args.ks, args.episodes, args.seed,
+                 args.layout_seeds)
     names = []
     for _, _, pols in table:
         for name, _ in pols:

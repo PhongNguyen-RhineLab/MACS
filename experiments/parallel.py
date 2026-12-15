@@ -59,6 +59,11 @@ def _worker(job):
         os.environ[var] = "1"
     import torch
     torch.set_num_threads(1)
+    if os.environ.get("MACS_DETERMINISTIC") == "1":
+        # bitwise-reproducible kernels; on CPU with one thread this makes two
+        # runs that perform the same update produce identical logs
+        torch.use_deterministic_algorithms(True)
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     from macs import sweep
 
     label = job["label"]

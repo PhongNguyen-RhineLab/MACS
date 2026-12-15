@@ -76,6 +76,29 @@ BATCHES = {
     "jdisc_k8": ("crowded", [8], SEEDS_1_6,
                  {"MACS": CREDIT_LR, "INT": CREDIT_LR, "DR": CREDIT_LR},
                  "final_crowded", 8000),
+    # Layout check (paper: "Repeat the islands comparison on three further
+    # layout seeds"). Layouts 1-3 (macs.config.LAYOUT_SEEDS), k = 6, seeds
+    # 1-3 per layout, so a pooled paired test over (layout, seed) has n = 9
+    # (min p 0.004). Core = the H1 arms; ext = the bracket endpoints.
+    # Analyse with scripts.layout_pairs.
+    "layouts": ("layouts", [6], [1, 2, 3],
+                {"MACS": CREDIT_LR, "SHARED": CREDIT_LR, "VDN": 1e-5},
+                "final_layouts", 8000),
+    "layouts_ext": ("layouts", [6], [1, 2, 3],
+                    {"LOCAL": CREDIT_LR, "DR": CREDIT_LR},
+                    "final_layouts", 8000),
+    # Noise floor (paper: "deterministic CPU rerun of the k = 4 pair"). MACS
+    # and MACS-CLIP(budget), islands k = 4. Run on CPU with
+    # MACS_DETERMINISTIC=1 and --fused off. If the ceiling never binds the
+    # two logs must be bit-identical (scripts.clipnoise_check), which shows
+    # that the GPU gap between them is pipeline nondeterminism. The short
+    # batch is enough for that; the full one repeats the six-seed pair.
+    "clipnoise_cpu": ("clipnoise", [4], [1, 2],
+                      {"MACS": CREDIT_LR, "MACS-CLIP": CREDIT_LR},
+                      "clipnoise_cpu", 1000),
+    "clipnoise_cpu_full": ("clipnoise", [4], SEEDS_1_6,
+                           {"MACS": CREDIT_LR, "MACS-CLIP": CREDIT_LR},
+                           "clipnoise_cpu_full", 8000),
     # Optional: does this trainer reproduce the final runs? Compare with
     # Table 2 (MACS, islands k = 4: 83.0 +- 0.8 over seeds 1-6).
     "pipeline_check": ("islands", [4], [1, 2, 3], {"MACS": CREDIT_LR},

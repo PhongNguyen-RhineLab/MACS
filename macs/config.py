@@ -39,6 +39,18 @@ ISLANDS = dict(size=24, horizon=30, rho=4.0, n_islands=8, radius=1,
 # gives a similar separation but plan_v only reaches ~70% of F(V).
 DECOY = dict(ISLANDS, horizon=20, decoy_mult=3.0, depot_at=None)
 
+# Further island layouts for the layout-robustness check (paper: "Repeat the
+# islands comparison on three further layout seeds"). Declared before any
+# run: layout seeds 1, 2, 3, every other parameter as ISLANDS. Report the
+# headroom of each (probes.headroom --suite islands --layout-seeds 1 2 3)
+# whatever it is; do not swap a layout after seeing results.
+LAYOUT_SEEDS = (1, 2, 3)
+
+
+def islands_layout(layout_seed):
+    """ISLANDS with another fixed layout."""
+    return dict(ISLANDS, layout_seed=int(layout_seed))
+
 # The saturating suite, reusing the exact configurations of Table 2.
 SATURATING = {2: dict(size=12, horizon=40),
               3: dict(size=12, horizon=40),
@@ -56,11 +68,16 @@ def saturating_cfg(k):
 
 
 def env_name(kind, k=None):
-    """The env_name string written into every log, so labels stay stable."""
+    """
+    The env_name string written into every log, so labels stay stable.
+    For "islands", k is the layout seed (0 or None: the published layout).
+    """
     if kind == "facility":
         return f"Facility {FACILITY['size']}x{FACILITY['size']}"
     if kind == "islands":
-        return f"Islands {ISLANDS['size']}x{ISLANDS['size']}"
+        # layout 0 keeps the published name, so old labels still resolve
+        base = f"Islands {ISLANDS['size']}x{ISLANDS['size']}"
+        return base if not k else f"{base} L{k}"
     if kind == "decoy":
         return (f"Decoy {DECOY['size']}x{DECOY['size']} "
                 f"x{DECOY['decoy_mult']:g} H{DECOY['horizon']}")
@@ -137,6 +154,9 @@ H4_SUITES = (("islands", 6), ("decoy", 6), ("crowded", 16))
 BASELINE_LR_GRID = {"VDN": [1e-5, 5e-6, 2e-6, 1e-6],
                     "QMIX": [5e-4, 1e-3, 2e-3, 5e-3]}
 
+# Layout check: the H1 arms first, the bracket endpoints as an extension.
+LAYOUT_MODES = ("MACS", "SHARED", "VDN", "LOCAL", "DR", "INT")
+
 SATURATING_MODES = ("SHARED", "LOCAL", "DR", "VDN", "QMIX",
                     "MACS", "MACS-CLIP")
 
@@ -149,6 +169,8 @@ LOG_DIR = {
     "decoy": "logs/macs_decoy",
     "crowded": "logs/macs_crowded",
     "baselinelr": "logs/macs_baseline_lr",
+    "layouts": "logs/macs_layouts",
+    "clipnoise": "logs/macs_clipnoise",
     "saturating": "logs/macs_saturating",
     "scalability": "logs/macs_scalability",
 }

@@ -68,12 +68,12 @@ from macs.stats import f1
 from macs.sweep import Run, cached_floors
 
 EXPERIMENTS = ("o9", "o9lr", "o10", "islands", "islandslr", "decoy",
-               "crowded", "baselinelr")
+               "crowded", "baselinelr", "layouts", "clipnoise")
 
 DEFAULT_KS = {"o9": [2, 3, 4, 6, 8], "o9lr": [6],
               "islands": [3, 4, 6], "islandslr": [6], "o10": [2, 3, 4, 6],
               "decoy": [6], "crowded": list(CFG.CROWDED_KS),
-              "baselinelr": [6]}
+              "baselinelr": [6], "layouts": [6], "clipnoise": [4]}
 
 
 # =============================================================================
@@ -249,6 +249,29 @@ def _plan(exp, ks, seeds, lr=None, modes=None):
                 for s in seeds:
                     runs.append(Run(name, k, mode, s, "shared", "none", lr,
                                     island_factory(k)))
+    elif exp == "layouts":
+        # The islands comparison on further fixed layouts (CFG.LAYOUT_SEEDS).
+        # Each layout gets its own env_name ("Islands 24x24 L1"), so labels
+        # never collide with the layout-0 logs. Pair by (layout, seed).
+        for L in CFG.LAYOUT_SEEDS:
+            name = CFG.env_name("islands", L)
+            for k in ks:
+                for mode in filter(keep, CFG.LAYOUT_MODES):
+                    for s in seeds:
+                        runs.append(Run(name, k, mode, s, "shared", "none",
+                                        lr, island_factory(
+                                            k, CFG.islands_layout(L))))
+    elif exp == "clipnoise":
+        # MACS and MACS-CLIP(budget) only, plain islands: the noise-floor
+        # pair. Same labels as the islands plan, without the reach arm.
+        name = CFG.env_name("islands")
+        for k in ks:
+            for mode, clip in (("MACS", "none"), ("MACS-CLIP", "budget")):
+                if not keep(mode):
+                    continue
+                for s in seeds:
+                    runs.append(Run(name, k, mode, s, "shared", clip, lr,
+                                    island_factory(k)))
     elif exp == "baselinelr":
         # Extend VDN's and QMIX's grids past the edge each one selected.
         name = CFG.env_name("islands")
@@ -338,6 +361,18 @@ COMPARISONS = {
             f"QMIX lr {a:g} vs {b:g}")
            for a, b in zip(CFG.BASELINE_LR_GRID["QMIX"][1:],
                            CFG.BASELINE_LR_GRID["QMIX"][:-1])]),
+    # per layout (n = seeds per layout); the pooled test over (layout, seed)
+    # pairs is scripts.layout_pairs
+    "layouts": [("MACS/shared/none", "SHARED/shared/none",
+                 "Shapley credit vs team reward, other layout"),
+                ("MACS/shared/none", "VDN/shared/none",
+                 "Shapley credit vs additive mixing, other layout"),
+                ("MACS/shared/none", "LOCAL/shared/none",
+                 "Shapley vs first-arrival marginal, other layout"),
+                ("MACS/shared/none", "DR/shared/none",
+                 "Shapley vs last-arrival marginal, other layout")],
+    "clipnoise": [("MACS-CLIP/shared/budget", "MACS/shared/none",
+                   "identical update when the ceiling never binds")],
     "decoy": [("MACS/shared/none", "LOCAL/shared/none",
                "Shapley vs first-arrival marginal under a herding incentive"),
               ("MACS/shared/none", "DR/shared/none",

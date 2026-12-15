@@ -39,6 +39,10 @@ BATCHES = {
     "crowded_base": ("crowded", [16, 12, 8], SEEDS_1_6,
                      {"SHARED": CREDIT_LR, "VDN": 1e-5},
                      "final_crowded", 8000),
+    # Shrunk crowded_base: k = 16 only (the largest rho_DR); same folder.
+    "crowded_base_k16": ("crowded", [16], SEEDS_1_6,
+                         {"SHARED": CREDIT_LR, "VDN": 1e-5},
+                         "final_crowded", 8000),
     "int_islands": ("islands", [6, 4, 3], SEEDS_1_6, {"INT": CREDIT_LR},
                     "final_islands", 8000),
     "int_decoy": ("decoy", [6], SEEDS_1_6 + SEEDS_7_12, {"INT": CREDIT_LR},

@@ -103,6 +103,11 @@ BATCHES = {
     "clipnoise_cpu_full": ("clipnoise", [4], SEEDS_1_6,
                            {"MACS": CREDIT_LR, "MACS-CLIP": CREDIT_LR},
                            "clipnoise_cpu_full", 8000),
+    # Shrunk jdisc: MACS and DR only (same logs as jdisc_k8, so INT can be
+    # added later by running jdisc_k8 on the same --log-root).
+    "jdisc_k8_core": ("crowded", [8], SEEDS_1_6,
+                      {"MACS": CREDIT_LR, "DR": CREDIT_LR},
+                      "final_crowded", 8000),
     # Optional: does this trainer reproduce the final runs? Compare with
     # Table 2 (MACS, islands k = 4: 83.0 +- 0.8 over seeds 1-6).
     "pipeline_check": ("islands", [4], [1, 2, 3], {"MACS": CREDIT_LR},

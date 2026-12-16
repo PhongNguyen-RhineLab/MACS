@@ -38,3 +38,20 @@ def test_failure_does_not_stop_others(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert out.count("FAILED") == 1 and out.count("] done [") == 2
     assert "(gpu 0)" in out and "(gpu 1)" in out
+
+
+def test_long_run_does_not_block_short_ones(tmp_path, monkeypatch, capsys):
+    # a 16000-episode run first in the queue that does not fit must not stop
+    # the 8000-episode runs behind it from starting
+    long = RB.build_jobs(["vdn16k"], tmp_path)[:1]
+    short = RB.build_jobs(["baselinelr_vdn"], tmp_path)[:2]
+    jobs = long + [dict(j, fake_s=0.2) for j in short]
+    monkeypatch.setattr(RB, "build_jobs", lambda *a, **k: jobs)
+    # default 0.3 s per 8000 episodes prices the 16k run at 0.6 s > 0.5 s;
+    # after one short run (0.2 s) it is priced at 0.4 s, still too long
+    RB.run(["vdn16k", "baselinelr_vdn"], tmp_path, hours=0.5 / 3600,
+           workers=1, gpus=[], first_run_hours=0.3 / 3600,
+           worker_fn=RB._fake_worker)
+    out = capsys.readouterr().out
+    assert out.count("  start [baselinelr_vdn]") == 2, out
+    assert "  start [vdn16k]" not in out, out

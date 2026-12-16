@@ -210,14 +210,21 @@ def run(names, log_root, hours, workers, gpus, smoke=False, dry_run=False,
     worker_fn = worker_fn or _gpu_worker
     t0 = time.time()
     deadline = t0 + hours * 3600
-    durations = {}                     # k -> list of minutes
+    durations = {}                     # k -> list of minutes per 1000 eps
     default_h = first_run_hours if first_run_hours is not None else hours / 4
 
-    def est_hours(k):
+    def n_eps(j):
+        return j["cfg"]["n_episodes"]
+
+    def est_hours(j):
         # slowest run seen at this team size, else at any larger one, else
-        # the default; runs at larger k are never faster
-        seen = [max(v) for kk, v in durations.items() if kk >= k]
-        return (min(seen) if seen else default_h * 60) / 60
+        # the default; runs at larger k are never faster. Scaled by the
+        # run's episode count, so a 16000-episode run is priced at twice an
+        # 8000-episode one (the default is for 8000 episodes).
+        seen = [max(v) for kk, v in durations.items() if kk >= j["k"]]
+        if seen:
+            return min(seen) * n_eps(j) / 1000 / 60
+        return default_h * n_eps(j) / 8000
 
     ctx = mp.get_context("spawn")
     pending = list(todo)
@@ -228,11 +235,15 @@ def run(names, log_root, hours, workers, gpus, smoke=False, dry_run=False,
         while pending or in_flight:
             # submit while a slot is free and the run should fit
             while pending and len(in_flight) < workers:
-                j = pending[0]
+                # first pending run, in priority order, expected to finish
+                # in time; a long run that no longer fits does not block a
+                # shorter one behind it
                 left_h = (deadline - time.time()) / 3600
-                if est_hours(j["k"]) > left_h:
+                fit = next((i for i, jj in enumerate(pending)
+                            if est_hours(jj) <= left_h), None)
+                if fit is None:
                     break
-                pending.pop(0)
+                j = pending.pop(fit)
                 j = dict(j, gpu=(gpus[slot % len(gpus)] if gpus else None),
                          fused=fused)
                 slot += 1
@@ -244,7 +255,8 @@ def run(names, log_root, hours, workers, gpus, smoke=False, dry_run=False,
                 skipped = len(pending)
                 print(f"Budget reached: {skipped} run(s) left for the next "
                       "session (est. "
-                      f"{est_hours(pending[0]['k']):.2f} h each > "
+                      f"{min(est_hours(jj) for jj in pending):.2f} h or more "
+                      "each > "
                       f"{max(0, (deadline - time.time()) / 3600):.2f} h "
                       "left).")
                 break
@@ -256,7 +268,8 @@ def run(names, log_root, hours, workers, gpus, smoke=False, dry_run=False,
                     try:
                         res.get()
                         mins = (time.time() - ts) / 60
-                        durations.setdefault(j["k"], []).append(mins)
+                        durations.setdefault(j["k"], []).append(
+                            mins * 1000 / n_eps(j))
                         finished += 1
                         el = (time.time() - t0) / 3600
                         print(f"[{finished}] done [{j['batch']}] {label}  "
